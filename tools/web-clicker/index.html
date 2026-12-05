@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>滑鼠連點小書籤 (Web Clicker Bookmarklet) - 進階版</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f3f4f6;
+            color: #1f2937;
+        }
+        .bouncing-cookie {
+            transition: transform 0.05s;
+            user-select: none;
+            cursor: pointer;
+        }
+        .bouncing-cookie:active {
+            transform: scale(0.90);
+        }
+        /* 美化滾動條 */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #f1f1f1; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center py-10 px-4">
+
+    <div class="max-w-3xl w-full bg-white rounded-2xl shadow-xl p-8 mb-8">
+        <h1 class="text-3xl font-bold text-center text-blue-600 mb-2">🖱️ 滑鼠連點小書籤 (進階版)</h1>
+        <p class="text-center text-gray-500 mb-8">支援雙模式鎖定、目標停止、間歇循環、仿真人防偵測點擊</p>
+
+        <div class="bg-blue-50 border border-blue-200 rounded-xl p-6 mb-8 shadow-sm">
+            <h2 class="text-xl font-semibold mb-4 text-blue-800 flex items-center gap-2">
+                <span>📥</span> 安裝步驟
+            </h2>
+            <ol class="list-decimal list-inside space-y-3 text-gray-700 text-lg">
+                <li>請確保您的瀏覽器有顯示 <strong>「書籤列」</strong> (快捷鍵通常是 <kbd class="bg-white border border-gray-300 shadow-sm px-2 py-1 rounded text-sm font-mono">Ctrl+Shift+B</kbd>)。</li>
+                <li>將下方這顆巨大的藍色按鈕，<strong>按住並拖曳</strong>到您的瀏覽器書籤列上放開。</li>
+                <li>在任何您想要連點的網頁上，點擊該書籤即可喚出工具面板！</li>
+            </ol>
+            
+            <div class="flex flex-col items-center mt-8 mb-4">
+                <a id="bookmarklet-link" href="#" class="inline-flex items-center justify-center px-8 py-4 text-xl font-bold text-white bg-blue-600 rounded-full shadow-lg hover:bg-blue-700 hover:shadow-xl hover:-translate-y-1 transition-all transform cursor-grab active:cursor-grabbing border-4 border-blue-300">
+                    🖱️ 拖曳我到書籤列 (連點工具)
+                </a>
+                <p class="text-sm text-center text-gray-500 mt-4">提示：這是包含 JavaScript 程式碼的特殊按鈕，請用<strong>「拖曳」</strong>的方式安裝。</p>
+            </div>
+        </div>
+
+        <hr class="border-gray-200 my-8">
+
+        <h2 class="text-2xl font-semibold mb-4 text-gray-800 flex items-center gap-2">
+            <span>🎯</span> 測試區 (Test Area)
+        </h2>
+        <p class="text-gray-600 mb-6">點擊「在此頁面直接啟動工具」預覽。您可以打開工具內的 <strong>[⚙️ 進階設定]</strong> 體驗新的停止條件與仿真隨機點擊！</p>
+        
+        <div class="flex flex-col items-center justify-center p-10 bg-gray-50 rounded-xl border-2 border-dashed border-gray-300 relative overflow-hidden">
+            <button id="test-cookie" class="bouncing-cookie text-8xl mb-6 focus:outline-none drop-shadow-xl z-10">🍪</button>
+            <div class="text-3xl font-bold text-gray-700 z-10 bg-white/80 px-6 py-2 rounded-full shadow-sm backdrop-blur-sm">餅乾點擊數: <span id="click-count" class="text-orange-500 font-mono">0</span></div>
+            
+            <div class="absolute inset-0 opacity-10 pointer-events-none flex flex-wrap gap-4 p-4 justify-center items-center overflow-hidden">
+                <span class="text-4xl">✨</span><span class="text-4xl">🖱️</span><span class="text-4xl">🚀</span>
+            </div>
+        </div>
+        
+        <div class="flex justify-center mt-8">
+            <button onclick="injectBookmarklet()" class="px-6 py-3 bg-gray-800 text-white font-bold rounded-lg shadow-md hover:bg-gray-700 hover:shadow-lg transition flex items-center gap-2">
+                <span>⚡</span> 在此頁面直接啟動工具
+            </button>
+        </div>
+    </div>
+
+    <!-- 這是小書籤的核心程式碼 -->
+    <script id="bookmarklet-code" type="text/plain">
+        (function() {
+            // 1. 防止重複啟動
+            if (window.__webClickerActive) {
+                alert("連點工具已經在執行中囉！");
+                return;
+            }
+            window.__webClickerActive = true;
+
+            // 2. 建立 UI 面板
+            const panel = document.createElement('div');
+            panel.id = 'wc-main-panel';
+            panel.style.cssText = `
+                position: fixed; top: 20px; right: 20px; z-index: 2147483647; 
+                width: 290px; background: #ffffff; border: 1px solid #e5e7eb; 
+                border-radius: 12px; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1), 0 10px 10px -5px rgba(0,0,0,0.04); 
+                font-family: 'Segoe UI', system-ui, sans-serif; 
+                color: #1f2937;
+                transition: opacity 0.2s; max-height: 90vh; overflow-y: auto;
+            `;
+            // 修飾滾動條
+            const style = document.createElement('style');
+            style.textContent = `#wc-main-panel::-webkit-scrollbar { width: 6px; } #wc-main-panel::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }`;
+            document.head.appendChild(style);
+
+            // 標題列
+            const header = document.createElement('div');
+            header.style.cssText = `
+                background: #f8fafc; padding: 12px 16px; border-bottom: 1px solid #e5e7eb; 
+                cursor: grab; display: flex; justify-content: space-between; align-items: center;
+                font-weight: 700; font-size: 15px; color: #334155; position: sticky; top: 0; z-index: 10;
+                user-select: none;
+            `;
+            header.innerHTML = `
+                <span style="pointer-events: none;">🖱️ 滑鼠連點工具</span>
+                <span id="wc-close" style="cursor: pointer; padding: 4px; border-radius: 6px; font-size: 12px; background: #fee2e2; color: #ef4444; border: 1px solid #fca5a5; transition: 0.2s;">關閉 ✕</span>
+            `;
+            panel.appendChild(header);
+
+            // 內容區
+            const content = document.createElement('div');
+            content.style.cssText = `padding: 16px; display: flex; flex-direction: column; gap: 12px;`;
+            
+            // 選取模式按鈕列
+            const actionRow = document.createElement('div');
+            actionRow.style.cssText = `display: flex; gap: 8px; width: 100%;`;
+            
+            const followBtn = document.createElement('button');
+            followBtn.style.cssText = `flex: 1; padding: 10px 4px; background: #eff6ff; color: #2563eb; border: 2px dashed #93c5fd; border-radius: 8px; font-weight: bold; cursor: pointer; transition: 0.2s; font-size: 13px;`;
+            followBtn.textContent = '🖱️ 隨滑鼠連點';
+            
+            const coordBtn = document.createElement('button');
+            coordBtn.style.cssText = `flex: 1; padding: 10px 4px; background: #fdf4ff; color: #c026d3; border: 2px dashed #f0abfc; border-radius: 8px; font-weight: bold; cursor: pointer; transition: 0.2s; font-size: 13px;`;
+            coordBtn.textContent = '📍 記憶座標';
+
+            actionRow.appendChild(followBtn);
+            actionRow.appendChild(coordBtn);
+            
+            // 目標狀態文字
+            const targetInfo = document.createElement('div');
+            targetInfo.style.cssText = `font-size: 13px; color: #64748b; text-align: center; font-weight: 500; background: #f1f5f9; padding: 8px 6px; border-radius: 6px; min-height: 40px; display: flex; align-items: center; justify-content: center; flex-direction: column; line-height: 1.4;`;
+            targetInfo.textContent = '尚未鎖定目標';
+
+            // 速度設定區
+            const speedRow = document.createElement('div');
+            speedRow.style.cssText = `display: flex; justify-content: space-between; align-items: center; font-size: 14px; font-weight: 600; color: #475569;`;
+            speedRow.innerHTML = `<span>⚡ 基礎速度 (ms):</span>`;
+            const speedInput = document.createElement('input');
+            speedInput.type = 'number';
+            speedInput.value = '100';
+            speedInput.min = '50';
+            speedInput.style.cssText = `width: 80px; padding: 6px; border: 2px solid #cbd5e1; border-radius: 6px; text-align: right; outline: none; font-family: monospace; font-size: 15px; font-weight: bold; color: #0f172a;`;
+            speedInput.addEventListener('blur', () => { if (parseInt(speedInput.value) < 50) speedInput.value = 50; });
+            speedRow.appendChild(speedInput);
+
+            // 進階設定展開按鈕與面板
+            const advToggleBtn = document.createElement('button');
+            advToggleBtn.style.cssText = `background: none; border: none; color: #64748b; font-size: 12px; cursor: pointer; text-decoration: underline; text-align: left; padding: 0; display: flex; align-items: center; gap: 4px;`;
+            advToggleBtn.innerHTML = `⚙️ 展開進階設定 <span id="wc-adv-arrow">▼</span>`;
+
+            const advPanel = document.createElement('div');
+            advPanel.style.cssText = `display: none; font-size: 13px; background: #f8fafc; padding: 12px; border-radius: 8px; border: 1px solid #e2e8f0; flex-direction: column; gap: 10px;`;
+            advPanel.innerHTML = `
+                <label style="display: flex; align-items: center; gap: 6px; font-weight: 600; color: #0f172a; cursor: pointer;">
+                    <input type="checkbox" id="wc-human-mode"> 🤖 仿真人點擊 (間隔隨機變動)
+                </label>
+                <div style="height: 1px; background: #e2e8f0;"></div>
+                <div style="font-weight: 600; color: #0f172a;">🛑 停止功能:</div>
+                <div style="display: flex; flex-direction: column; gap: 6px; margin-left: 4px;">
+                    <label style="cursor: pointer;"><input type="radio" name="wc-stop" value="none" checked> 不設定 (無限連點)</label>
+                    <label style="cursor: pointer; display: flex; align-items: center; gap: 4px;"><input type="radio" name="wc-stop" value="clicks"> 點擊 <input type="number" id="wc-stop-clicks" style="width: 55px; padding: 2px; border: 1px solid #cbd5e1; border-radius: 4px; text-align: center;" value="100"> 次後停止</label>
+                    <label style="cursor: pointer; display: flex; align-items: center; gap: 4px;"><input type="radio" name="wc-stop" value="time"> 運行 <input type="number" id="wc-stop-time" style="width: 55px; padding: 2px; border: 1px solid #cbd5e1; border-radius: 4px; text-align: center;" value="60"> 秒後停止</label>
+                </div>
+                <div style="height: 1px; background: #e2e8f0;"></div>
+                <label style="display: flex; align-items: center; gap: 6px; font-weight: 600; color: #0f172a; cursor: pointer;">
+                    <input type="checkbox" id="wc-loop-en"> ⏳ 間歇循環功能
+                </label>
+                <div id="wc-loop-settings" style="display: none; flex-direction: column; gap: 6px; margin-left: 20px; color: #475569; background: #fff; padding: 8px; border: 1px solid #e2e8f0; border-radius: 6px;">
+                    <div style="display: flex; align-items: center; gap: 4px;">運作 <input type="number" id="wc-loop-work-val" style="width: 45px; padding: 2px; border: 1px solid #cbd5e1; border-radius: 4px; text-align: center;" value="50">
+                        <select id="wc-loop-work-type" style="padding: 2px; border: 1px solid #cbd5e1; border-radius: 4px; outline: none;"><option value="clicks">次</option><option value="time">秒</option></select>
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 4px;">休息 <input type="number" id="wc-loop-rest-val" style="width: 45px; padding: 2px; border: 1px solid #cbd5e1; border-radius: 4px; text-align: center;" value="5"> 秒</div>
+                    <div style="display: flex; align-items: center; gap: 4px;">循環 <input type="number" id="wc-loop-count" style="width: 45px; padding: 2px; border: 1px solid #cbd5e1; border-radius: 4px; text-align: center;" value="0"> 次 <span style="font-size: 11px;">(0=無限)</span></div>
+                </div>
+            `;
+
+            advToggleBtn.addEventListener('click', () => {
+                if (advPanel.style.display === 'none') {
+                    advPanel.style.display = 'flex';
+                    advToggleBtn.innerHTML = `⚙️ 隱藏進階設定 <span id="wc-adv-arrow">▲</span>`;
+                } else {
+                    advPanel.style.display = 'none';
+                    advToggleBtn.innerHTML = `⚙️ 展開進階設定 <span id="wc-adv-arrow">▼</span>`;
+                }
+            });
+
+            // 提示文字
+            const hintText = document.createElement('div');
+            hintText.style.cssText = `font-size: 11px; color: #94a3b8; text-align: center;`;
+            hintText.textContent = '熱鍵: [F6] 開關 | [+] [-] 微調速度';
+
+            // 開始/暫停按鈕
+            const toggleBtn = document.createElement('button');
+            toggleBtn.style.cssText = `
+                width: 100%; padding: 14px; background: #e2e8f0; color: #94a3b8; 
+                border: none; border-radius: 8px; font-weight: bold; font-size: 16px;
+                cursor: not-allowed; transition: all 0.2s; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1);
+            `;
+            toggleBtn.textContent = '▶ 開始連點 (F6)';
+            toggleBtn.disabled = true;
+
+            content.appendChild(actionRow);
+            content.appendChild(targetInfo);
+            content.appendChild(speedRow);
+            content.appendChild(advToggleBtn);
+            content.appendChild(advPanel);
+            content.appendChild(hintText);
+            content.appendChild(toggleBtn);
+            panel.appendChild(content);
+
+            // 3. 建立高亮遮罩
+            const overlay = document.createElement('div');
+            overlay.style.cssText = `position: fixed; pointer-events: none; z-index: 2147483646; display: none; transition: top 0.05s, left 0.05s, width 0.05s, height 0.05s;`;
+            
+            document.body.appendChild(overlay);
+            document.body.appendChild(panel);
+
+            // 綁定進階選單內部事件
+            const loopEnCheckbox = document.getElementById('wc-loop-en');
+            const loopSettingsDiv = document.getElementById('wc-loop-settings');
+            loopEnCheckbox.addEventListener('change', (e) => {
+                loopSettingsDiv.style.display = e.target.checked ? 'flex' : 'none';
+            });
+
+            // --- 狀態變數 ---
+            let isSelectingCoordinate = false;
+            let isClicking = false;
+            let targetMode = null; 
+            let targetCoord = { x: 0, y: 0 };
+            let globalMouseCoord = { x: 0, y: 0 };
+            let timeoutId = null;
+
+            // 全域滑鼠座標追蹤
+            function handleGlobalMouseMove(e) {
+                globalMouseCoord.x = e.clientX;
+                globalMouseCoord.y = e.clientY;
+            }
+            document.addEventListener('mousemove', handleGlobalMouseMove);
+
+            // 進階執行變數
+            let totalClickCount = 0;
+            let sessionStartTime = 0;
+            let phaseStartTime = 0;
+            let phaseClickCount = 0;
+            let currentLoopCount = 0;
+            let isResting = false;
+
+            // --- 工具函數 ---
+            function updateInfo(html, bg) {
+                targetInfo.innerHTML = html;
+                if (bg) targetInfo.style.background = bg;
+            }
+
+            // --- 4. 拖曳功能邏輯 ---
+            let isDragging = false;
+            let currentX, currentY, initialX, initialY;
+            let xOffset = 0, yOffset = 0;
+
+            function dragStart(e) {
+                if (e.target.id === 'wc-close') return; 
+                initialX = e.clientX - xOffset;
+                initialY = e.clientY - yOffset;
+                if (e.target === header || e.target.parentNode === header) {
+                    isDragging = true; header.style.cursor = 'grabbing';
+                }
+            }
+
+            function drag(e) {
+                if (isDragging) {
+                    e.preventDefault();
+                    currentX = e.clientX - initialX; currentY = e.clientY - initialY;
+                    xOffset = currentX; yOffset = currentY;
+                    panel.style.transform = `translate3d(${currentX}px, ${currentY}px, 0)`;
+                }
+            }
+
+            function dragEnd() { 
+                initialX = currentX; initialY = currentY; 
+                isDragging = false; header.style.cursor = 'grab';
+            }
+
+            header.addEventListener('mousedown', dragStart);
+            document.addEventListener('mousemove', drag);
+            document.addEventListener('mouseup', dragEnd);
+
+            // --- 5. 模式切換與重置 ---
+            function resetSelectionPhases() {
+                if (isClicking) stopClicking();
+                isSelectingCoordinate = false;
+                document.removeEventListener('mousemove', handleCoordMouseMove);
+                document.removeEventListener('keydown', handleCoordKeyDown, true);
+                
+                followBtn.textContent = '🖱️ 隨滑鼠連點';
+                followBtn.style.background = '#eff6ff'; followBtn.style.color = '#2563eb'; followBtn.style.borderColor = '#93c5fd';
+                coordBtn.textContent = '📍 記憶座標';
+                coordBtn.style.background = '#fdf4ff'; coordBtn.style.color = '#c026d3'; coordBtn.style.borderColor = '#f0abfc';
+            }
+
+            // --- 6A. 隨滑鼠點擊邏輯 ---
+            followBtn.addEventListener('click', () => {
+                resetSelectionPhases();
+                targetMode = 'follow';
+                updateInfo(`已鎖定: <strong style="color:#059669;">隨滑鼠游標位置</strong>`, '#dcfce7');
+                
+                followBtn.textContent = '✅ 隨滑鼠模式';
+                followBtn.style.background = '#dcfce7';
+                followBtn.style.color = '#059669';
+                followBtn.style.borderColor = '#34d399';
+                
+                enableStartButton();
+            });
+
+            // --- 6B. 座標記憶邏輯 ---
+            function handleCoordMouseMove(e) {
+                if (!isSelectingCoordinate) return;
+                updateInfo(`X:${e.clientX}, Y:${e.clientY} <br><span style="font-size:11px; color:#c026d3;">(對準後按 <b>空白鍵</b> 鎖定)</span>`);
+                overlay.style.display = 'block'; overlay.style.width = '12px'; overlay.style.height = '12px';
+                overlay.style.top = `${e.clientY - 6}px`; overlay.style.left = `${e.clientX - 6}px`;
+            }
+
+            function handleCoordKeyDown(e) {
+                if (!isSelectingCoordinate) return;
+                if (e.code === 'Space') {
+                    e.preventDefault(); e.stopPropagation();
+                    isSelectingCoordinate = false; targetMode = 'coordinate';
+                    targetCoord = { x: globalMouseCoord.x, y: globalMouseCoord.y };
+                    overlay.style.background = 'rgba(192, 38, 211, 0.8)'; overlay.style.boxShadow = '0 0 10px rgba(192, 38, 211, 0.5)';
+                    updateInfo(`已鎖定座標: <strong style="color:#c026d3;">X:${targetCoord.x}, Y:${targetCoord.y}</strong>`, '#fdf4ff');
+                    coordBtn.textContent = '🔄 重設座標'; coordBtn.style.background = '#f8fafc'; coordBtn.style.color = '#64748b'; coordBtn.style.borderColor = '#cbd5e1';
+                    enableStartButton();
+                    document.removeEventListener('mousemove', handleCoordMouseMove); document.removeEventListener('keydown', handleCoordKeyDown, true);
+                }
+            }
+
+            coordBtn.addEventListener('click', () => {
+                resetSelectionPhases(); isSelectingCoordinate = true; targetMode = null;
+                overlay.style.display = 'none'; overlay.style.borderRadius = '50%'; overlay.style.border = '2px solid #c026d3';
+                overlay.style.background = 'rgba(192, 38, 211, 0.4)'; overlay.style.boxShadow = '0 0 10px rgba(192, 38, 211, 0.4)';
+                updateInfo('請移動滑鼠，按 <kbd style="background:#fff;padding:1px 4px;border-radius:4px;border:1px solid #ccc;color:#000;">空白鍵</kbd> 鎖定', '#fef3c7');
+                document.addEventListener('mousemove', handleCoordMouseMove); document.addEventListener('keydown', handleCoordKeyDown, true);
+            });
+
+            function enableStartButton() {
+                toggleBtn.disabled = false; toggleBtn.style.background = '#2563eb'; toggleBtn.style.color = 'white'; toggleBtn.style.cursor = 'pointer';
+            }
+
+            // --- 核心點擊觸發函數 ---
+            function simulateClick(x, y) {
+                const el = document.elementFromPoint(x, y);
+                if (el) {
+                    const eventOpts = { view: window, bubbles: true, cancelable: true, clientX: x, clientY: y };
+                    try { el.dispatchEvent(new PointerEvent('pointermove', eventOpts)); } catch(e){}
+                    el.dispatchEvent(new MouseEvent('mousemove', eventOpts));
+                    try { el.dispatchEvent(new PointerEvent('pointerdown', eventOpts)); } catch(e){}
+                    el.dispatchEvent(new MouseEvent('mousedown', eventOpts));
+                    try { el.dispatchEvent(new PointerEvent('pointerup', eventOpts)); } catch(e){}
+                    el.dispatchEvent(new MouseEvent('mouseup', eventOpts));
+                    el.dispatchEvent(new MouseEvent('click', eventOpts));
+                }
+            }
+
+            // --- 7. 連點執行引擎 (含進階邏輯) ---
+            function executeClickCycle() {
+                if (!isClicking) return;
+
+                const now = Date.now();
+                const totalElapsedSecs = (now - sessionStartTime) / 1000;
+
+                // 檢查停止條件
+                const stopType = document.querySelector('input[name="wc-stop"]:checked').value;
+                if (stopType === 'clicks' && totalClickCount >= parseInt(document.getElementById('wc-stop-clicks').value || 0)) {
+                    stopClicking(); updateInfo('🛑 達成目標次數，自動停止。', '#dcfce7'); return;
+                }
+                if (stopType === 'time' && totalElapsedSecs >= parseInt(document.getElementById('wc-stop-time').value || 0)) {
+                    stopClicking(); updateInfo('🛑 達成目標時間，自動停止。', '#dcfce7'); return;
+                }
+
+                // 檢查間歇循環機制
+                const useLoop = document.getElementById('wc-loop-en').checked;
+                if (useLoop && !isResting) {
+                    const workVal = parseInt(document.getElementById('wc-loop-work-val').value || 0);
+                    const workType = document.getElementById('wc-loop-work-type').value;
+                    const phaseElapsedSecs = (now - phaseStartTime) / 1000;
+                    
+                    let shouldRest = false;
+                    if (workType === 'clicks' && phaseClickCount >= workVal) shouldRest = true;
+                    if (workType === 'time' && phaseElapsedSecs >= workVal) shouldRest = true;
+
+                    if (shouldRest) {
+                        currentLoopCount++;
+                        const maxLoops = parseInt(document.getElementById('wc-loop-count').value || 0);
+                        if (maxLoops > 0 && currentLoopCount >= maxLoops) {
+                            stopClicking(); updateInfo('🛑 達成循環次數，自動停止。', '#dcfce7'); return;
+                        }
+
+                        isResting = true;
+                        const restSecs = parseInt(document.getElementById('wc-loop-rest-val').value || 0);
+                        updateInfo(`⏳ 休息中 (${restSecs}秒)...`, '#fef08a');
+                        
+                        timeoutId = setTimeout(() => {
+                            if (!isClicking) return;
+                            isResting = false;
+                            phaseStartTime = Date.now();
+                            phaseClickCount = 0;
+                            updateInfo(`▶ 執行中 (第 ${currentLoopCount + 1} 輪)`, '#dcfce7');
+                            executeClickCycle(); // 休息結束後接續執行
+                        }, restSecs * 1000);
+                        return; // 中斷本次循環，等待 timeout 喚醒
+                    }
+                }
+
+                // 執行真實點擊
+                if (targetMode === 'follow') {
+                    simulateClick(globalMouseCoord.x, globalMouseCoord.y);
+                } else if (targetMode === 'coordinate') {
+                    simulateClick(targetCoord.x, targetCoord.y);
+                }
+
+                totalClickCount++;
+                phaseClickCount++;
+                
+                // 每 10 次或第 1 次更新一下介面數字避免太快當機
+                if (totalClickCount % 10 === 0 || totalClickCount === 1) {
+                    if (!useLoop) updateInfo(`⚡ 已點擊: <strong style="color:#2563eb;">${totalClickCount}</strong> 次`, '#dcfce7');
+                }
+
+                // 計算下次執行的時間
+                let speed = parseInt(speedInput.value, 10);
+                if (isNaN(speed) || speed < 50) speed = 50;
+
+                // 仿真人模式 (速度上下波動 20%)
+                if (document.getElementById('wc-human-mode').checked) {
+                    const variance = speed * 0.2;
+                    speed = speed - variance + (Math.random() * variance * 2);
+                }
+
+                timeoutId = setTimeout(executeClickCycle, speed);
+            }
+
+            function startClicking() {
+                if (!targetMode) return;
+                
+                // 初始化執行變數
+                totalClickCount = 0;
+                sessionStartTime = Date.now();
+                phaseStartTime = Date.now();
+                phaseClickCount = 0;
+                currentLoopCount = 0;
+                isResting = false;
+
+                isClicking = true;
+                toggleBtn.textContent = '⏸ 暫停連點 (F6)';
+                toggleBtn.style.background = '#ef4444'; 
+                toggleBtn.style.boxShadow = '0 0 15px rgba(239, 68, 68, 0.6)';
+                
+                updateInfo(`▶ 執行中...`, '#dcfce7');
+                executeClickCycle(); // 啟動遞迴引擎
+            }
+
+            function stopClicking() {
+                isClicking = false;
+                toggleBtn.textContent = '▶ 開始連點 (F6)';
+                toggleBtn.style.background = '#2563eb';
+                toggleBtn.style.boxShadow = '0 4px 6px -1px rgba(0,0,0,0.1)';
+                if (timeoutId) {
+                    clearTimeout(timeoutId);
+                    timeoutId = null;
+                }
+                
+                if (targetMode === 'follow') updateInfo(`已鎖定隨滑鼠模式 (準備就緒)`, '#dcfce7');
+                else if (targetMode === 'coordinate') updateInfo(`已鎖定座標 (準備就緒)`, '#fdf4ff');
+            }
+
+            toggleBtn.addEventListener('click', () => {
+                if (isClicking) stopClicking();
+                else startClicking();
+            });
+
+            // --- 8. 鍵盤熱鍵邏輯 ---
+            function handleKeyDown(e) {
+                // F6 隨時可以按，不論是否在輸入框內
+                if (e.key === 'F6') {
+                    e.preventDefault();
+                    if (toggleBtn.disabled) return;
+                    if (isClicking) stopClicking(); else startClicking();
+                    return;
+                }
+
+                // 避免在輸入框內打字時觸發加減速
+                if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+                
+                if (e.key === '+' || e.key === '=') {
+                    let speed = parseInt(speedInput.value, 10);
+                    speedInput.value = Math.max(50, speed - 10);
+                }
+                if (e.key === '-' || e.key === '_') {
+                    let speed = parseInt(speedInput.value, 10);
+                    speedInput.value = speed + 10;
+                }
+            }
+            document.addEventListener('keydown', handleKeyDown);
+
+            // --- 9. 關閉與清理邏輯 ---
+            document.getElementById('wc-close').addEventListener('click', () => {
+                resetSelectionPhases();
+                document.removeEventListener('mousemove', handleGlobalMouseMove);
+                document.removeEventListener('keydown', handleKeyDown);
+                header.removeEventListener('mousedown', dragStart);
+                document.removeEventListener('mousemove', drag);
+                document.removeEventListener('mouseup', dragEnd);
+                if (document.head.lastChild.tagName === 'STYLE') document.head.removeChild(document.head.lastChild);
+                panel.remove(); overlay.remove(); window.__webClickerActive = false;
+            });
+        })();
+    </script>
+
+    <script>
+        function initBookmarklet() {
+            const rawCode = document.getElementById('bookmarklet-code').textContent;
+            const minifiedCode = rawCode.replace(/\/\*[\s\S]*?\*\/|([^\\:]|^)\/\/.*$/gm, '$1') 
+                                        .replace(/\s+/g, ' ') 
+                                        .trim();
+            const uriEncoded = encodeURI(`javascript:${minifiedCode}`);
+            document.getElementById('bookmarklet-link').href = uriEncoded;
+        }
+
+        let count = 0;
+        const cookieBtn = document.getElementById('test-cookie');
+        const countDisplay = document.getElementById('click-count');
+
+        cookieBtn.addEventListener('click', () => {
+            count++; countDisplay.textContent = count;
+            cookieBtn.style.transform = 'scale(0.85)';
+            setTimeout(() => { cookieBtn.style.transform = 'scale(1)'; }, 50);
+        });
+
+        window.injectBookmarklet = function() {
+            const code = document.getElementById('bookmarklet-code').textContent;
+            new Function(code)();
+        };
+
+        window.onload = initBookmarklet;
+    </script>
+</body>
+</html>
