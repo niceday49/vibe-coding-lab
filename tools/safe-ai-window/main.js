@@ -2,10 +2,9 @@
 // 非官方桌面外殼：把 AI 網頁放進獨立視窗，外部連結先問過你，
 // 下載的檔案集中到一個交換資料夾，並附螢幕擷取與標註工具。
 //
-// 安全版設計原則：本程式「不讀取、不操作」網頁內容。
-// - 主畫面不掛 preload 腳本，不注入任何程式到網頁裡。
-// - 不自動下載、不自動按任何按鈕、不讀取頁面上的用量數字。
-// - 需要貼到對話框的內容（擷取圖、防線規則）只放進剪貼簿，由你自己按 Ctrl+V。
+// 設計原則：只在你按下按鈕時動到網頁，而且只做一件事。
+// - 擷取「加入對話」與「防線規則」會把內容放進對話輸入框（游標移到輸入框後送一次 Ctrl+V）。
+// - 永遠不替你按送出；不自動下載、不讀取頁面上的數字或對話內容、不自動同意任何卡片。
 try { process.chdir(require('path').dirname(process.execPath)); } catch { /* keep cwd */ }
 const {
   app,
@@ -350,7 +349,20 @@ function registerSettingsIpc() {
   });
 }
 
-// ---- 防線規則：複製到剪貼簿，由你自己貼進對話並送出 ----
+// 把剪貼簿內容貼進對話輸入框：先讓游標進到輸入框，再送一次 Ctrl+V。不會按送出。
+async function pasteIntoChat(delayMs) {
+  showWindow();
+  await new Promise((resolve) => setTimeout(resolve, delayMs));
+  if (mainView && !mainContents().isDestroyed()) {
+    mainContents().focus();
+    mainContents().send('focus-chat-input');
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    mainContents().sendInputEvent({ type: 'keyDown', keyCode: 'v', modifiers: ['control'] });
+    mainContents().sendInputEvent({ type: 'keyUp', keyCode: 'v', modifiers: ['control'] });
+  }
+}
+
+// ---- 防線規則：貼進對話輸入框，由你檢查後自己送出 ----
 const GUARD_RULE_TEXT = [
   '請把以下規則記成我的長期規則（資訊外傳防線）：',
   '1. 任何把我的資訊提供或傳送給第三人的方式——寄信、訊息、表單、網址參數、檔案上傳、API、開外部連結等——未經我明確允許不得執行。',
@@ -384,13 +396,13 @@ function registerToolbarIpc() {
     openCapturePanel();
     return settingsState();
   });
-  ipcMain.handle('toolbar:guard-rule', (event) => {
+  ipcMain.handle('toolbar:guard-rule', async (event) => {
     if (!fromToolbar(event)) return null;
     writeGuardRuleFile();
     clipboard.writeText(GUARD_RULE_TEXT);
-    showWindow();
-    logEvent('guard-rule-copied', '');
-    notify('防線規則已複製', '點一下對話輸入框，按 Ctrl+V 貼上，檢查內容後再自己送出');
+    await pasteIntoChat(300);
+    logEvent('guard-rule-pasted', '');
+    notify('防線規則已貼入對話', '檢查內容後按送出，AI 會記成長期規則；若沒看到，按 Ctrl+V 即可');
     return settingsState();
   });
 }
@@ -549,18 +561,18 @@ function registerCaptureIpc() {
       return false;
     }
   });
-  // 安全版：只把圖片放進剪貼簿，不替你按 Ctrl+V，也不碰網頁的輸入框。
-  ipcMain.handle('capture:copy', (event, dataUrl) => {
+  // 把圖片貼進對話輸入框（未存檔），不替你按送出。
+  ipcMain.handle('capture:copy', async (event, dataUrl) => {
     if (!fromEditor(event)) return false;
     try {
       clipboard.writeImage(nativeImage.createFromDataURL(dataUrl));
       if (editorWin && !editorWin.isDestroyed()) editorWin.close();
-      showWindow();
-      logEvent('capture-copied', '');
-      notify('圖片已複製', '點一下對話輸入框，按 Ctrl+V 貼上；圖片沒有存檔');
+      await pasteIntoChat(350);
+      logEvent('capture-insert', 'pasted');
+      notify('已加入對話', '圖片已貼入對話輸入框，未存檔；若沒看到，圖片在剪貼簿裡，按 Ctrl+V 即可');
       return true;
     } catch (error) {
-      notify('複製失敗', String(error.message || error));
+      notify('加入對話失敗', String(error.message || error));
       return false;
     }
   });
@@ -651,9 +663,14 @@ function createWindow() {
   // 工具列載入後主動送一次狀態，讓開關一開始就顯示正確。
   toolbarView.webContents.on('did-finish-load', broadcastSettings);
 
-  // 主畫面：刻意不掛 preload，網頁拿不到任何本機功能，本程式也不讀取網頁內容。
+  // 主畫面：只掛一個很小的 preload（page-preload.js），用來把游標放進對話輸入框。
   mainView = new WebContentsView({
-    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
+    webPreferences: {
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      preload: path.join(__dirname, 'page-preload.js'),
+    },
   });
 
   win.contentView.addChildView(toolbarView);

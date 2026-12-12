@@ -1,14 +1,14 @@
 {
   "name": "safe-ai-window",
   "productName": "Safe AI Window",
-  "version": "0.1.1",
-  "description": "非官方的 Windows 桌面外殼：外部連結先確認、下載集中到交換資料夾、螢幕擷取與標註。不讀取也不操作網頁內容。",
+  "version": "0.1.2",
+  "description": "非官方的 Windows 桌面外殼：外部連結先確認、下載集中到交換資料夾、螢幕擷取與標註，可把圖片或防線規則貼進對話輸入框（不替你送出）。",
   "main": "main.js",
   "license": "MIT",
   "private": true,
   "scripts": {
     "start": "electron .",
-    "check": "node --check main.js && node --check toolbar-preload.js && node --check settings-preload.js && node --check capture-preload.js",
+    "check": "node --check main.js && node --check toolbar-preload.js && node --check settings-preload.js && node --check capture-preload.js && node --check page-preload.js",
     "dist": "electron-builder --win portable"
   },
   "devDependencies": {
@@ -18,7 +18,14 @@
   "build": {
     "appId": "lab.vibe-coding.safe-ai-window",
     "productName": "SafeAIWindow",
-    "files": ["*.js", "*.html", "icon.png", "package.json"],
-    "win": { "target": "portable" }
+    "files": [
+      "*.js",
+      "*.html",
+      "icon.png",
+      "package.json"
+    ],
+    "win": {
+      "target": "portable"
+    }
   }
 }

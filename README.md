@@ -10,7 +10,7 @@
 | 工具 | 說明 | 資料夾 |
 | --- | --- | --- |
 | 網頁式免安裝連點器 | 拖曳到書籤列就能用的滑鼠連點工具 | [tools/web-clicker](tools/web-clicker) |
-| 安心 AI 視窗 | 非官方 Windows 桌面外殼：外連先確認、下載集中、螢幕擷取標註（需 Node.js 執行） | [tools/safe-ai-window](tools/safe-ai-window) |
+| 安心 AI 視窗 | 非官方 Windows 桌面外殼：外連先確認、下載集中、螢幕擷取標註並貼進對話框（不替你送出，需 Node.js 執行） | [tools/safe-ai-window](tools/safe-ai-window) |
 
 更多工具會陸續搬進來。
 
