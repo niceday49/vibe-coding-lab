@@ -19,6 +19,11 @@
 
 很多網站的條款限制用程式自動操作或收集網頁資料，所以這個工具刻意把對網頁的動作縮到最小，並且一定由你親手觸發。
 
+## 說明文件
+
+- [使用者操作流程說明書（v0.1.2）](https://claude.ai/artifact/YD4hFnSXj2RjDZdMKTgW9h)
+- [軟體規格說明書（v0.1.2）](https://claude.ai/artifact/3CteanuUqWcH7H7kbBnsVr)
+
 ## 功能
 
 | 功能 | 說明 |
