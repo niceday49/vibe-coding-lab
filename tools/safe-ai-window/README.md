@@ -19,6 +19,10 @@
 
 很多網站的條款限制用程式自動操作或收集網頁資料，所以這個工具刻意把對網頁的動作縮到最小，並且一定由你親手觸發。
 
+## 下載
+
+不想自己執行程式碼的話，到 [Releases 頁面](https://github.com/niceday49/vibe-coding-lab/releases/tag/safe-ai-window-v0.1.2) 下載 Windows 免安裝版壓縮檔，解壓縮後雙擊「安心AI視窗.exe」即可。程式沒有數位簽章，Windows 若跳出保護提示，按「其他資訊」→「仍要執行」。
+
 ## 說明文件
 
 - [使用者操作流程說明書（v0.1.2）](https://claude.ai/artifact/YD4hFnSXj2RjDZdMKTgW9h)
