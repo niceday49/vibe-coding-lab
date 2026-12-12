@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'">
+<title>工具列</title>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 48px; overflow: hidden; }
+  body { font-family: "Microsoft JhengHei", "Segoe UI", sans-serif; font-size: 13px;
+    background: #f7f4ee; color: #2b2620; border-bottom: 1px solid #ddd5c7;
+    display: flex; align-items: center; gap: 8px; padding: 0 10px; white-space: nowrap; }
+  .switch { display: flex; align-items: center; gap: 6px; padding: 5px 10px;
+    border: 1px solid #d8cfbc; border-radius: 999px; background: #fff; cursor: pointer;
+    user-select: none; }
+  .switch .dot { width: 10px; height: 10px; border-radius: 50%; background: #bbb; flex: none; }
+  .switch.on { border-color: #2e7d4f; background: #eaf4ee; }
+  .switch.on .dot { background: #2e7d4f; }
+  button { padding: 6px 12px; border: 1px solid #c9bfa9; border-radius: 10px; background: #fff;
+    font-size: 13px; cursor: pointer; font-family: inherit; }
+  button:hover, .switch:hover { filter: brightness(.97); }
+  .spacer { flex: 1; min-width: 4px; }
+  .note { color: #8a7f6d; font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
+  @media (max-width: 860px) { .label-long { display: none; } .note { display: none; } }
+</style>
+</head>
+<body>
+  <div id="confirmExternalLinks" class="switch" role="switch" tabindex="0" title="外部連結先跳出確認，再用預設瀏覽器開啟">
+    <span class="dot"></span><span>外連先問我</span>
+  </div>
+  <div id="saveDownloadsToFolder" class="switch" role="switch" tabindex="0" title="你按下的下載直接存到交換資料夾；關掉則每次跳出另存新檔">
+    <span class="dot"></span><span>下載存到資料夾</span>
+  </div>
+  <button id="capture" title="螢幕擷取與標註">✂ <span class="label-long">擷取</span></button>
+  <button id="guardRule" title="把防線規則複製到剪貼簿，由你貼進對話並送出">🛡 <span class="label-long">複製防線規則</span></button>
+  <button id="folder" title="開啟交換資料夾">📁 <span class="label-long">資料夾</span></button>
+  <span class="spacer"></span>
+  <span class="note">非官方工具，不讀取也不操作網頁內容</span>
+  <button id="settings" title="設定">⚙</button>
+<script>
+  const api = window.shellToolbar;
+  const keys = ['confirmExternalLinks', 'saveDownloadsToFolder'];
+  let state = {};
+
+  function render(next) {
+    if (!next) return;
+    state = next;
+    for (const key of keys) {
+      const el = document.getElementById(key);
+      el.classList.toggle('on', state[key] === true);
+      el.setAttribute('aria-checked', state[key] === true ? 'true' : 'false');
+    }
+  }
+
+  for (const key of keys) {
+    const el = document.getElementById(key);
+    const flip = async () => render(await api.setToggle(key, !(state[key] === true)));
+    el.addEventListener('click', flip);
+    el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flip(); } });
+  }
+  document.getElementById('capture').addEventListener('click', () => api.capture());
+  document.getElementById('guardRule').addEventListener('click', () => api.guardRule());
+  document.getElementById('folder').addEventListener('click', () => api.openFolder());
+  document.getElementById('settings').addEventListener('click', () => api.openSettings());
+
+  api.onChanged(render);
+  api.getState().then(render);
+</script>
+</body>
+</html>

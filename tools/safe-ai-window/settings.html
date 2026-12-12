@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'">
+<title>設定</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: "Microsoft JhengHei", "Segoe UI", sans-serif; margin: 0; padding: 22px;
+    background: #f7f4ee; color: #2b2620; }
+  h2 { margin: 0 0 6px; font-size: 18px; }
+  h3 { margin: 22px 0 8px; font-size: 15px; }
+  p { margin: 0 0 10px; font-size: 13px; color: #5a5248; line-height: 1.6; }
+  .path { padding: 10px 12px; border: 1px solid #c9bfa9; border-radius: 10px; background: #fff;
+    font-family: Consolas, monospace; font-size: 13px; word-break: break-all; }
+  .row { display: flex; gap: 10px; margin-top: 10px; }
+  button { padding: 9px 16px; border: 1px solid #c9bfa9; border-radius: 10px; background: #fff;
+    font-size: 14px; cursor: pointer; font-family: inherit; }
+  button.primary { background: #2e7d4f; border-color: #2e7d4f; color: #fff; font-weight: 700; }
+  label.toggle { display: flex; align-items: flex-start; gap: 10px; margin: 8px 0; font-size: 14px; }
+  label.toggle input { margin-top: 3px; width: 18px; height: 18px; }
+  label.toggle small { display: block; color: #8a7f6d; font-size: 12px; }
+  #status { margin-top: 8px; font-size: 12px; color: #8a7f6d; }
+</style>
+</head>
+<body>
+  <h2>設定</h2>
+  <p>這是非官方工具。它只是一個顯示網頁的視窗，不會讀取或操作網頁內容，也看不到你的帳號密碼。</p>
+
+  <h3>交換資料夾</h3>
+  <p>你按下的下載、你存下的擷取圖都會放在這裡。也可以選一個雲端硬碟同步的資料夾。</p>
+  <div id="path" class="path">讀取中…</div>
+  <div id="status"></div>
+  <div class="row">
+    <button id="choose" class="primary">選擇資料夾…</button>
+    <button id="open">開啟資料夾</button>
+  </div>
+
+  <h3>開關</h3>
+  <label class="toggle">
+    <input id="confirmExternalLinks" type="checkbox">
+    <span>外部連結先問我<small>網頁裡的外部連結會先跳出確認視窗，你同意才用預設瀏覽器開啟。</small></span>
+  </label>
+  <label class="toggle">
+    <input id="saveDownloadsToFolder" type="checkbox">
+    <span>下載直接存到交換資料夾<small>只處理你自己按下的下載，同名檔案不覆蓋。關掉則每次跳出另存新檔。</small></span>
+  </label>
+<script>
+  const api = window.shellSettings;
+  const keys = ['confirmExternalLinks', 'saveDownloadsToFolder'];
+
+  function render(state) {
+    if (!state) return;
+    document.getElementById('path').textContent = state.downloadDir;
+    document.getElementById('status').textContent = state.folderExists
+      ? `資料夾內有 ${state.fileCount} 個項目`
+      : '資料夾還不存在，第一次存檔時會自動建立';
+    for (const key of keys) document.getElementById(key).checked = state[key] === true;
+  }
+
+  document.getElementById('choose').addEventListener('click', async () => render(await api.chooseFolder()));
+  document.getElementById('open').addEventListener('click', async () => render(await api.openFolder()));
+  for (const key of keys) {
+    document.getElementById(key).addEventListener('change', async (e) => render(await api.setToggle(key, e.target.checked)));
+  }
+  api.onChanged(render);
+  api.getState().then(render);
+</script>
+</body>
+</html>

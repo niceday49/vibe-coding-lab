@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'">
+<title>螢幕擷取</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: "Microsoft JhengHei", "Segoe UI", sans-serif; margin: 0; padding: 20px;
+    background: #f7f4ee; color: #2b2620; }
+  h2 { margin: 0 0 14px; font-size: 18px; }
+  .row { display: flex; gap: 10px; margin-bottom: 14px; }
+  button.mode { flex: 1; padding: 14px 8px; border: 2px solid #d8cfbc; border-radius: 12px;
+    background: #fff; font-size: 15px; cursor: pointer; }
+  button.mode.active { border-color: #2e7d4f; background: #eaf4ee; font-weight: 700; }
+  label { display: block; font-size: 13px; color: #5a5248; margin-bottom: 6px; }
+  .countdown { display: flex; align-items: center; gap: 8px; margin-bottom: 18px; }
+  input[type=number] { width: 80px; padding: 8px; font-size: 15px; border: 1px solid #c9bfa9;
+    border-radius: 8px; }
+  .quick button { padding: 7px 12px; border: 1px solid #c9bfa9; border-radius: 999px;
+    background: #fff; cursor: pointer; }
+  .actions { display: flex; gap: 10px; }
+  #start { flex: 1; padding: 12px; border: 0; border-radius: 10px; background: #2e7d4f;
+    color: #fff; font-size: 16px; font-weight: 700; cursor: pointer; }
+  #cancel { padding: 12px 18px; border: 1px solid #c9bfa9; border-radius: 10px;
+    background: #fff; cursor: pointer; }
+  p.hint { font-size: 12px; color: #8a7f6d; margin: 12px 0 0; }
+</style>
+</head>
+<body>
+  <h2>螢幕擷取</h2>
+  <div class="row">
+    <button id="mode-region" class="mode active">▭ 畫方框擷取</button>
+    <button id="mode-full" class="mode">⛶ 全螢幕擷取</button>
+  </div>
+  <label>倒數計時（秒，0 = 立即）</label>
+  <div class="countdown">
+    <input id="seconds" type="number" min="0" max="60" value="0">
+    <span class="quick">
+      <button data-s="0">立即</button>
+      <button data-s="3">3 秒</button>
+      <button data-s="5">5 秒</button>
+      <button data-s="10">10 秒</button>
+    </span>
+  </div>
+  <div class="actions">
+    <button id="start">開始擷取</button>
+    <button id="cancel">取消</button>
+  </div>
+  <p class="hint">擷取後會開啟標註畫面，可以畫框、編號、箭頭，再複製或存檔。區域模式拖曳畫方框，Esc 取消。</p>
+<script>
+  let mode = 'region';
+  const regionBtn = document.getElementById('mode-region');
+  const fullBtn = document.getElementById('mode-full');
+  const seconds = document.getElementById('seconds');
+  function setMode(next) {
+    mode = next;
+    regionBtn.classList.toggle('active', mode === 'region');
+    fullBtn.classList.toggle('active', mode === 'full');
+  }
+  regionBtn.addEventListener('click', () => setMode('region'));
+  fullBtn.addEventListener('click', () => setMode('full'));
+  document.querySelectorAll('.quick button').forEach((b) =>
+    b.addEventListener('click', () => { seconds.value = b.dataset.s; }));
+  document.getElementById('start').addEventListener('click', () => {
+    const value = Math.max(0, Math.min(60, Number(seconds.value) || 0));
+    window.shellCapture.start({ mode, countdown: value });
+  });
+  document.getElementById('cancel').addEventListener('click', () => window.shellCapture.cancel());
+</script>
+</body>
+</html>
