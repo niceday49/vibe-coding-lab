@@ -30,7 +30,10 @@ const path = require('path');
 const APP_NAME = '安心 AI 視窗';
 const START_URL = process.env.SAFE_SHELL_URL || 'https://muse.ai';
 
-app.setName(APP_NAME);
+// 程式內部名稱只用英文：Electron 會把它放進瀏覽器識別字串（User-Agent），
+// 中文字元會讓部分網站直接回「4xx Client Error」。視窗標題與選單照樣顯示中文。
+app.setName('Safe AI Window');
+app.userAgentFallback = app.userAgentFallback.replace(/[^\x20-\x7E]/g, '').replace(/\s{2,}/g, ' ');
 app.setPath('userData', path.join(app.getPath('appData'), 'safe-ai-window'));
 if (process.platform === 'win32') app.setAppUserModelId('lab.vibe-coding.safe-ai-window');
 
@@ -645,6 +648,8 @@ function createWindow() {
 
   toolbarView = new WebContentsView({ webPreferences: localWindowPrefs('toolbar-preload.js') });
   toolbarView.webContents.loadFile(path.join(__dirname, 'toolbar.html'));
+  // 工具列載入後主動送一次狀態，讓開關一開始就顯示正確。
+  toolbarView.webContents.on('did-finish-load', broadcastSettings);
 
   // 主畫面：刻意不掛 preload，網頁拿不到任何本機功能，本程式也不讀取網頁內容。
   mainView = new WebContentsView({

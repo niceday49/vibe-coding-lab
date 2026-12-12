@@ -1,7 +1,7 @@
 {
   "name": "safe-ai-window",
-  "productName": "安心 AI 視窗",
-  "version": "0.1.0",
+  "productName": "Safe AI Window",
+  "version": "0.1.1",
   "description": "非官方的 Windows 桌面外殼：外部連結先確認、下載集中到交換資料夾、螢幕擷取與標註。不讀取也不操作網頁內容。",
   "main": "main.js",
   "license": "MIT",
