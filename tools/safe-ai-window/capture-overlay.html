@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'">
+<title>選擇擷取範圍</title>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; overflow: hidden; cursor: crosshair; user-select: none;
+    font-family: "Microsoft JhengHei", "Segoe UI", sans-serif; }
+  #shade { position: fixed; inset: 0; background: rgba(0,0,0,.35); }
+  #rect { position: fixed; border: 2px solid #2e7d4f; background: rgba(46,125,79,.12);
+    display: none; }
+  #tip { position: fixed; top: 24px; left: 50%; transform: translateX(-50%);
+    background: rgba(0,0,0,.75); color: #fff; padding: 10px 18px; border-radius: 999px;
+    font-size: 15px; pointer-events: none; }
+  #count { position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
+    font-size: 160px; font-weight: 800; color: #fff; text-shadow: 0 4px 30px rgba(0,0,0,.6);
+    pointer-events: none; }
+</style>
+</head>
+<body>
+  <div id="shade"></div>
+  <div id="rect"></div>
+  <div id="tip">拖曳畫方框選擇擷取範圍，Esc 取消</div>
+  <div id="count"></div>
+<script>
+  const rectEl = document.getElementById('rect');
+  const tipEl = document.getElementById('tip');
+  const countEl = document.getElementById('count');
+  let start = null;
+
+  function draw(x, y) {
+    const left = Math.min(start.x, x);
+    const top = Math.min(start.y, y);
+    const width = Math.abs(x - start.x);
+    const height = Math.abs(y - start.y);
+    rectEl.style.display = 'block';
+    rectEl.style.left = left + 'px';
+    rectEl.style.top = top + 'px';
+    rectEl.style.width = width + 'px';
+    rectEl.style.height = height + 'px';
+    return { x: left, y: top, width, height };
+  }
+
+  window.addEventListener('mousedown', (e) => { start = { x: e.clientX, y: e.clientY }; });
+  window.addEventListener('mousemove', (e) => { if (start) draw(e.clientX, e.clientY); });
+  window.addEventListener('mouseup', (e) => {
+    if (!start) return;
+    const rect = draw(e.clientX, e.clientY);
+    start = null;
+    if (rect.width < 8 || rect.height < 8) { rectEl.style.display = 'none'; return; }
+    tipEl.style.display = 'none';
+    window.shellCapture.regionSelected(rect);
+  });
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') window.shellCapture.cancel();
+  });
+  window.shellCapture.onCountdown((n) => {
+    tipEl.style.display = 'none';
+    if (n > 0) {
+      countEl.style.display = 'flex';
+      countEl.textContent = n;
+    } else {
+      countEl.style.display = 'none';
+      document.getElementById('shade').style.display = 'none';
+      rectEl.style.display = 'none';
+    }
+  });
+</script>
+</body>
+</html>
